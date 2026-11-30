@@ -1,0 +1,29 @@
+{
+  "name": "desercion-medellin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MVP: deserción escolar y Saber 11 por comuna en Medellín con datos abiertos de MEData",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "respaldo": "tsx scripts/generar-respaldo.ts",
+    "verificar-medata": "tsx scripts/verificar-medata.ts"
+  },
+  "dependencies": {
+    "next": "^16.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vitest": "^3.0.0"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "desercion": {
+    "filas": 1134,
+    "anio": 2017,
+    "establecimientos": 567,
+    "desertores": 14457,
+    "matricula": 454703,
+    "tasa_total_pct": 3.18,
+    "tasa_regular_pct": 2.45,
+    "tasa_clei_pct": 10.47,
+    "establecimientos_sin_matricula": 0
+  },
+  "saber11": {
+    "filas": 1660,
+    "periodos": [
+      20142,
+      20143,
+      20151,
+      20152,
+      20161,
+      20162,
+      20171,
+      20172,
+      20181,
+      20182
+    ],
+    "establecimientos": 360,
+    "filas_sin_puntaje_global": 4,
+    "filas_sin_matriculados": 63,
+    "filas_menos_de_10_presentes": 88
+  },
+  "cruce": {
+    "establecimientos_en_ambos": 337,
+    "establecimientos_desercion_sin_saber": 230,
+    "establecimientos_saber_sin_desercion": 23,
+    "nota": "El cruce por comuna cubre las 21 unidades; el cruce por establecimiento cubre solo los que están en ambos."
+  },
+  "correlacion_comuna_2017": {
+    "unidades": 21,
+    "pearson_desercion_regular_vs_saber": -0.74,
+    "spearman_desercion_regular_vs_saber": -0.63,
+    "pearson_desercion_total_vs_saber": -0.49
+  }
+}
