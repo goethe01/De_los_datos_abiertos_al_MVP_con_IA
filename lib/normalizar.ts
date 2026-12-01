@@ -77,7 +77,13 @@ export function numero(valor: unknown): number | null {
 
 function entero(valor: unknown, campo: string): number {
   const n = numero(valor);
-  if (n === null) throw new ErrorDatos(`Valor vacío o no numérico en ${campo}: ${String(valor)}`);
+
+  if (n === null || !Number.isInteger(n) || n < 0) {
+    throw new ErrorDatos(
+      `Valor inválido en ${campo}: ${String(valor)}`
+    );
+  }
+
   return n;
 }
 
