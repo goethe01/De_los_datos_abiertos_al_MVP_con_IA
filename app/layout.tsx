@@ -1,4 +1,4 @@
-export const metadata = { title: "Deserción escolar y Saber 11 · Medellín" };
+export const metadata = { title: "EDUFOCO Medellín · Deserción escolar y Saber 11" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

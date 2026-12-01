@@ -1,6 +1,8 @@
-# Deserción escolar y Saber 11 en Medellín
+# EDUFOCO Medellín
 
-> ¿En qué comunas de Medellín se pierden más estudiantes del colegio, en qué grado ocurre, y se relaciona con los resultados en Saber 11?
+Plataforma web para explorar la deserción educativa de Medellín en 2017 por comuna, grado y sector, y su relación con los resultados de Saber 11 de 2017-2.
+
+> ¿Cómo se distribuyó la deserción educativa en Medellín durante 2017 según la comuna, el grado y el sector educativo, y qué relación se observa entre las tasas de deserción por comuna y los resultados de Saber 11 de 2017-2?
 
 <!-- Front / Producto: completen aquí la URL pública, capturas y el enlace al video. -->
 
@@ -23,7 +25,7 @@ Las fichas declaran «Cobertura temporal: 31 de diciembre de 2019», pero los da
 npm install
 cp .env.example .env.local   # opcional: MEData no necesita llave
 npm run dev                  # http://localhost:3000
-npm test                     # 25 pruebas, incluida la paridad con Python
+npm test                     # 42 pruebas, incluida la paridad con Python
 ```
 
 Otros comandos:
@@ -54,9 +56,17 @@ MEData (API datastore/sql) ──► lib/medata.ts ──► lib/normalizar.ts �
 - **Privacidad:** conteos de desertores de 1 a 4 se ocultan en desagregaciones por colegio, grado, sexo o sector dentro de una comuna.
 - **Supabase:** no se usa. El MVP no guarda histórico, usuarios ni reportes; todo se calcula desde datos públicos. Si en la versión 2 se agregan reportes ciudadanos, se configura con RLS en todas las tablas.
 
-Endpoints y ejemplos de respuesta: [`docs/API.md`](docs/API.md).
+**Un endpoint por pantalla** (detalle y ejemplos en [`docs/API.md`](docs/API.md)):
 
-**Verificación:** `tests/paridad-python.test.ts` comprueba que las 21 comunas, campo por campo, y todas las cifras de `perfil_calidad.json` salen idénticas a las de `limpiar_datos.py`. `tests/fuente.test.ts` simula MEData en vivo, caída, respuesta incompleta y páginas repetidas.
+| Pantalla | Endpoint | Filtros |
+|---|---|---|
+| Inicio | `/api/resumen` | — |
+| Deserción educativa | `/api/territorios` | tipo (total/regular), sector, sexo, territorio seleccionado |
+| Análisis por grado | `/api/grados` | tipo, sector, comuna, sexo |
+| Relación con Saber 11 | `/api/correlacion` | — |
+| Acerca del proyecto | `/api/fuentes` | — |
+
+**Verificación:** `tests/edufoco.test.ts` comprueba los valores de validación de la especificación de datos (Villa Hermosa 3,75 %, 6.º 4,67 %, La Candelaria 5,82 %, Pearson -0,74, Spearman -0,63, 21 unidades) y los criterios de aceptación de RF-01 a RF-03. `tests/paridad-python.test.ts` comprueba que las 21 comunas, campo por campo, y todas las cifras de `perfil_calidad.json` salen idénticas a las de `limpiar_datos.py`. `tests/fuente.test.ts` simula MEData en vivo, caída, respuesta incompleta y páginas repetidas.
 
 ## Cómo usamos la IA
 
@@ -68,6 +78,7 @@ Endpoints y ejemplos de respuesta: [`docs/API.md`](docs/API.md).
 
 ## Límites
 
+- Las tasas con menos de 500 matriculados se marcan como muestra pequeña. Ejemplo: en cobertura contratada, prejardín tiene 10,81 % pero sobre solo 111 matriculados.
 - Es una correlación entre 21 unidades geográficas, no entre estudiantes. No prueba causalidad.
 - Deserción es solo 2017; se compara con Saber 11 calendario A 2017-2.
 - Los corregimientos tienen pocos estudiantes en Saber 11 (Santa Elena: 57; Palmitas: 58).

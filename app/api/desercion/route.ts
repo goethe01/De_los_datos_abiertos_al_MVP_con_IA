@@ -2,12 +2,10 @@
  * GET /api/desercion — deserción 2017 agrupada.
  *   ?por=grado|nivel|sexo|sector|comuna   (obligatorio)
  *   ?comuna=<código>  ?sexo=hombres|mujeres  ?sector=oficial|no oficial|cobertura contratada|regimen especial
- *   ?clei=si|no       incluir educación de adultos (por defecto si)
+ *   ?tipo=total|regular  total incluye adultos CLEI (por defecto total). ?clei=si|no también funciona.
  */
-import { desercionPor, type Agrupacion } from "@/lib/indicadores";
+import { desercionPor, SECTORES, TIPOS_DESERCION, type Agrupacion } from "@/lib/indicadores";
 import { endpoint, ErrorParametro, paramComuna, paramOpcion } from "@/lib/respuesta";
-
-const SECTORES = ["oficial", "no oficial", "cobertura contratada", "regimen especial"] as const;
 
 export const GET = endpoint(({ datos }, p) => {
   const por = paramOpcion(p.get("por"), ["grado", "nivel", "sexo", "sector", "comuna"] as const, "por");
@@ -16,6 +14,8 @@ export const GET = endpoint(({ datos }, p) => {
     comuna: paramComuna(p.get("comuna")),
     sexo: paramOpcion(p.get("sexo"), ["hombres", "mujeres"] as const, "sexo"),
     sector: paramOpcion(p.get("sector"), SECTORES, "sector"),
-    incluirClei: paramOpcion(p.get("clei"), ["si", "no"] as const, "clei", "si") === "si",
+    incluirClei: p.get("tipo")
+      ? paramOpcion(p.get("tipo"), TIPOS_DESERCION, "tipo") === "total"
+      : paramOpcion(p.get("clei"), ["si", "no"] as const, "clei", "si") === "si",
   });
 });

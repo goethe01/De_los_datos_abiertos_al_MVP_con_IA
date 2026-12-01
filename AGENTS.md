@@ -1,10 +1,10 @@
 # AGENTS.md · reglas para el agente de IA
 
-Contexto para cualquier agente (Claude Code, Antigravity, Cursor, Copilot, Gemini CLI) que trabaje en este repositorio. Léanlo junto con `BRIEF.md`.
+Contexto para cualquier agente (Claude Code, Antigravity, Cursor, Copilot, Gemini CLI) que trabaje en este repositorio. Léanlo junto con los documentos de producto en `docs/producto/`: `BRIEF.md`, `REQUERIMIENTOS.md`, `ESPECIFICACION_DE_DATOS.md` y `FLUJO_DE_USUARIO.md`.
 
 ## El proyecto
 
-MVP web sobre deserción escolar (2017) y resultados Saber 11 (2014-2018) por comuna de Medellín, con datos abiertos de MEData. Next.js (App Router) + TypeScript, desplegado en Vercel.
+**EDUFOCO Medellín**: MVP web sobre deserción escolar (2017) y resultados Saber 11 (2014-2018) por comuna de Medellín, con datos abiertos de MEData. Next.js (App Router) + TypeScript, desplegado en Vercel.
 
 ## Reglas que no se negocian
 

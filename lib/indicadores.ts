@@ -4,6 +4,7 @@
  * de PASO1_Y_PASO2.md (snake_case) para que Front, README y Python hablen igual.
  */
 import {
+  CODIGOS_COMUNA,
   COMUNAS,
   ETIQUETA_NIVEL,
   GRADOS,
@@ -221,6 +222,38 @@ export function saberTendencia(datos: Datos, f: FiltrosSaber = {}) {
 
 // ------------------------------------------------------------------ correlación
 
+/** Registros (filas colegio-periodo) de Saber 11 2017-2 con puntaje, por comuna. */
+function registrosSaberCruce(saber: RegSaber[]) {
+  const conteo = new Map<number, number>();
+  for (const s of saber) {
+    if (s.anio === ANIO_CRUCE && s.semestre === 2 && s.global !== null && s.publicados > 0) {
+      conteo.set(s.comuna, (conteo.get(s.comuna) ?? 0) + 1);
+    }
+  }
+  return conteo;
+}
+
+/** Puesto de cada valor (1 = el más alto). Empates comparten puesto. */
+function puestos(valores: number[]): number[] {
+  return valores.map((v) => 1 + valores.filter((w) => w > v).length);
+}
+
+/** Recta de mínimos cuadrados y = pendiente·x + intercepto. */
+export function regresionLineal(x: number[], y: number[]) {
+  const n = x.length;
+  if (n < 2) return null;
+  const mx = x.reduce((a, b) => a + b, 0) / n;
+  const my = y.reduce((a, b) => a + b, 0) / n;
+  let sxy = 0, sxx = 0;
+  for (let i = 0; i < n; i++) {
+    sxy += (x[i] - mx) * (y[i] - my);
+    sxx += (x[i] - mx) ** 2;
+  }
+  if (!sxx) return null;
+  const pendiente = sxy / sxx;
+  return { pendiente, intercepto: my - pendiente * mx };
+}
+
 export function correlacion(datos: Datos) {
   const comunas = resumenComunas(datos).filter(
     (c) => c.saber_global !== null && c.tasa_desercion_regular_pct !== null,
@@ -228,24 +261,53 @@ export function correlacion(datos: Datos) {
   const x = comunas.map((c) => c.tasa_desercion_regular_pct as number);
   const xt = comunas.map((c) => c.tasa_desercion_total_pct as number);
   const y = comunas.map((c) => c.saber_global as number);
+  const registros = registrosSaberCruce(datos.saber);
+  const puestoDesercion = puestos(x);
+  const puestoSaber = puestos(y);
+  const recta = regresionLineal(x, y);
+  const minX = Math.min(...x);
+  const maxX = Math.max(...x);
+  const pearsonR = r2(pearson(x, y));
+  const spearmanR = r2(spearman(x, y));
   // Pandas calcula la correlación con los valores ya redondeados de comuna_resumen
   return {
+    periodo_desercion: String(ANIO_CRUCE),
+    periodo_saber11: `${ANIO_CRUCE}-2`,
     unidades: comunas.length,
-    pearson_desercion_regular_vs_saber: r2(pearson(x, y)),
-    spearman_desercion_regular_vs_saber: r2(spearman(x, y)),
+    pearson_desercion_regular_vs_saber: pearsonR,
+    spearman_desercion_regular_vs_saber: spearmanR,
     pearson_desercion_total_vs_saber: r2(pearson(xt, y)),
-    puntos: comunas.map((c) => ({
+    linea_tendencia: recta && {
+      pendiente: redondear(recta.pendiente, 4),
+      intercepto: redondear(recta.intercepto, 4),
+      // Dos puntos listos para dibujar la recta en el rango observado
+      desde: { x: minX, y: r2(recta.pendiente * minX + recta.intercepto) },
+      hasta: { x: maxX, y: r2(recta.pendiente * maxX + recta.intercepto) },
+    },
+    puntos: comunas.map((c, i) => ({
       comuna_cod: c.comuna_cod,
       comuna_nombre: c.comuna_nombre,
       tipo: c.tipo,
       tasa_desercion_regular_pct: c.tasa_desercion_regular_pct,
       saber_global: c.saber_global,
       saber_estudiantes: c.saber_estudiantes,
+      saber_registros: registros.get(c.comuna_cod) ?? 0,
+      puesto_desercion: puestoDesercion[i],
+      puesto_saber: puestoSaber[i],
     })),
+    como_interpretar: [
+      "Cada punto es una comuna o corregimiento. El eje horizontal es la tasa de deserción regular (sin adultos CLEI) de 2017 y el vertical el puntaje global promedio de Saber 11 en 2017-2.",
+      `Pearson (${fmtNum(pearsonR)}) mide qué tan cerca están los puntos de una línea recta; Spearman (${fmtNum(spearmanR)}) mide si el orden de las comunas en una variable se parece al orden en la otra. Ambos van de -1 a 1; un valor negativo indica que donde hay más deserción suele haber menor puntaje.`,
+      "Es una asociación estadística entre territorios, no entre estudiantes: no demuestra que la deserción cause menores puntajes ni al revés.",
+      "Los corregimientos tienen pocos estudiantes en Saber 11; revisen saber_estudiantes antes de sacar conclusiones sobre ellos.",
+    ],
     advertencia:
       "Correlación entre unidades geográficas (comunas y corregimientos), no entre estudiantes. No prueba causalidad. Deserción 2017 frente a Saber 11 calendario A 2017-2.",
   };
 }
+
+const fmtNum = (x: number | null) =>
+  x === null ? "s. d." : x.toLocaleString("es-CO", { maximumFractionDigits: 2 });
 
 // ------------------------------------------------------------------ establecimientos
 
@@ -280,6 +342,170 @@ export function establecimientos(datos: Datos, comuna: number) {
       };
     })
     .sort((a, b) => a.establecimiento.localeCompare(b.establecimiento, "es"));
+}
+
+// ------------------------------------------------------------------ tipo de deserción y filtros de pantalla
+
+/** "total" incluye adultos (CLEI); "regular" los excluye. Es el filtro "Tipo de deserción" de la interfaz. */
+export type TipoDesercion = "total" | "regular";
+export const TIPOS_DESERCION = ["total", "regular"] as const;
+export const SECTORES = ["oficial", "no oficial", "cobertura contratada", "regimen especial"] as const;
+
+/** Por debajo de esta matrícula la tasa se marca como muestra pequeña (puede variar mucho por pocos casos). */
+export const MATRICULA_MUESTRA_PEQUENA = 500;
+
+export interface FiltrosPantalla {
+  tipo: TipoDesercion;
+  sector?: string;
+  comuna?: number;
+  sexo?: "hombres" | "mujeres";
+}
+
+const fmtPct = (x: number | null) => (x === null ? "s. d." : `${x.toLocaleString("es-CO", { maximumFractionDigits: 2 })} %`);
+
+// ------------------------------------------------------------------ RF-02 análisis por grado
+
+/**
+ * Pantalla "Análisis por grado": tarjetas, barras, tabla y hallazgos salen de la misma
+ * lista de grados, así gráfico y tabla nunca se contradicen (RNF-04).
+ */
+export function analisisGrados(datos: Datos, f: FiltrosPantalla) {
+  const incluirClei = f.tipo === "total";
+  const grados = desercionPor(datos, "grado", { ...f, incluirClei }).map((g) => ({
+    ...g,
+    nivel_etiqueta: ETIQUETA_NIVEL[g.nivel as Nivel],
+    sin_datos: g.matricula === 0,
+    muestra_pequena: g.matricula > 0 && g.matricula < MATRICULA_MUESTRA_PEQUENA,
+  }));
+  const conTasa = grados.filter((g) => g.tasa_desercion_pct !== null && !g.sin_datos);
+  const destacado = conTasa.reduce<(typeof grados)[number] | null>(
+    (max, g) => (max === null || (g.tasa_desercion_pct as number) > (max.tasa_desercion_pct as number) ? g : max),
+    null,
+  );
+  // El mayor entre grados con muestra suficiente, por si el destacado es una muestra pequeña
+  const destacadoMuestraSuficiente = conTasa
+    .filter((g) => !g.muestra_pequena)
+    .reduce<(typeof grados)[number] | null>(
+      (max, g) => (max === null || (g.tasa_desercion_pct as number) > (max.tasa_desercion_pct as number) ? g : max),
+      null,
+    );
+  const niveles = desercionPor(datos, "nivel", { ...f, incluirClei });
+  const nivel = (n: string) => niveles.find((x) => x.clave === n);
+
+  const hallazgosGrado: string[] = [];
+  if (destacado) {
+    hallazgosGrado.push(
+      `${destacado.etiqueta} tiene la tasa de deserción más alta del conjunto consultado: ${fmtPct(destacado.tasa_desercion_pct)} (${destacado.desertores ?? "menos de 5"} de ${destacado.matricula.toLocaleString("es-CO")} matriculados).`,
+    );
+    if (destacado.muestra_pequena && destacadoMuestraSuficiente && destacadoMuestraSuficiente !== destacado) {
+      hallazgosGrado.push(
+        `Ojo: ${destacado.etiqueta} tiene menos de ${MATRICULA_MUESTRA_PEQUENA} matriculados. Entre los grados con más estudiantes, el más alto es ${destacadoMuestraSuficiente.etiqueta} (${fmtPct(destacadoMuestraSuficiente.tasa_desercion_pct)}).`,
+      );
+    }
+  }
+  const [pri, sec, med] = ["primaria", "secundaria", "media"].map(nivel);
+  if (pri && sec && med) {
+    hallazgosGrado.push(
+      `Por nivel: primaria ${fmtPct(pri.tasa_desercion_pct)}, secundaria ${fmtPct(sec.tasa_desercion_pct)} y media ${fmtPct(med.tasa_desercion_pct)}.`,
+    );
+  }
+  const g5 = grados.find((g) => g.clave === "5");
+  const g6 = grados.find((g) => g.clave === "6");
+  if (g5?.tasa_desercion_pct != null && g6?.tasa_desercion_pct != null && g6.tasa_desercion_pct > g5.tasa_desercion_pct) {
+    hallazgosGrado.push(
+      `El paso de primaria a secundaria marca un salto: de ${fmtPct(g5.tasa_desercion_pct)} en 5.º a ${fmtPct(g6.tasa_desercion_pct)} en 6.º.`,
+    );
+  }
+
+  return {
+    filtros: { tipo: f.tipo, sector: f.sector ?? null, comuna: f.comuna ?? null, sexo: f.sexo ?? null },
+    tarjetas: {
+      grado_mayor_desercion: destacado && {
+        clave: destacado.clave,
+        etiqueta: destacado.etiqueta,
+        nivel: destacado.nivel,
+        muestra_pequena: destacado.muestra_pequena,
+      },
+      tasa_mas_alta_pct: destacado?.tasa_desercion_pct ?? null,
+      // Grados con matrícula en el filtro (incluye los de conteo oculto por privacidad)
+      grados_analizados: grados.filter((g) => !g.sin_datos).length,
+    },
+    grado_mayor_muestra_suficiente: destacadoMuestraSuficiente && {
+      clave: destacadoMuestraSuficiente.clave,
+      etiqueta: destacadoMuestraSuficiente.etiqueta,
+      tasa_desercion_pct: destacadoMuestraSuficiente.tasa_desercion_pct,
+    },
+    grados,
+    por_nivel: niveles,
+    hallazgos: hallazgosGrado,
+    sin_resultados: grados.every((g) => g.sin_datos),
+  };
+}
+
+// ------------------------------------------------------------------ RF-01 explorador geográfico
+
+/**
+ * Pantalla "Deserción educativa": siempre devuelve las 21 unidades, aunque un filtro
+ * las deje sin datos (sin_datos: true), para que el mapa pueda pintarlas como "sin información".
+ */
+export function explorarTerritorios(datos: Datos, f: FiltrosPantalla) {
+  const filas = filtrarDesercion(datos, { sector: f.sector, sexo: f.sexo });
+  const calcular = (regs: RegDesercion[]) => {
+    const des = suma(regs, (d) => d.desertores);
+    const mat = suma(regs, (d) => d.matricula);
+    const desClei = suma(regs, (d) => d.niveles.adultos_clei.desertores);
+    const matClei = suma(regs, (d) => d.niveles.adultos_clei.matricula);
+    return { desTotal: des, matTotal: mat, desReg: des - desClei, matReg: mat - matClei };
+  };
+  const tasaProtegida = (d: number, m: number) => (esSuprimido(d) ? null : r2(tasa(d, m)));
+
+  const territorios = CODIGOS_COMUNA.map((cod) => {
+    const c = calcular(filas.filter((d) => d.comuna === cod));
+    const des = f.tipo === "total" ? c.desTotal : c.desReg;
+    const mat = f.tipo === "total" ? c.matTotal : c.matReg;
+    return {
+      comuna_cod: cod,
+      comuna_nombre: COMUNAS[cod],
+      tipo_territorio: tipoUnidad(cod),
+      tipo_desercion: f.tipo,
+      desertores: proteger(des),
+      matricula: mat,
+      tasa_desercion_pct: tasaProtegida(des, mat),
+      tasa_desercion_total_pct: tasaProtegida(c.desTotal, c.matTotal),
+      tasa_desercion_regular_pct: tasaProtegida(c.desReg, c.matReg),
+      suprimido: esSuprimido(des),
+      sin_datos: mat === 0,
+      muestra_pequena: mat > 0 && mat < MATRICULA_MUESTRA_PEQUENA,
+    };
+  });
+
+  const ciudad = calcular(filas);
+  const desCiudad = f.tipo === "total" ? ciudad.desTotal : ciudad.desReg;
+  const matCiudad = f.tipo === "total" ? ciudad.matTotal : ciudad.matReg;
+  const candidatos = territorios.filter((t) => t.tasa_desercion_pct !== null && !t.sin_datos);
+  const mayor = candidatos.reduce<(typeof territorios)[number] | null>(
+    (m, t) => (m === null || (t.tasa_desercion_pct as number) > (m.tasa_desercion_pct as number) ? t : m),
+    null,
+  );
+  const seleccionado = f.comuna === undefined ? null : territorios.find((t) => t.comuna_cod === f.comuna) ?? null;
+
+  return {
+    filtros: { tipo: f.tipo, sector: f.sector ?? null, sexo: f.sexo ?? null, comuna: f.comuna ?? null },
+    tarjetas: {
+      tasa_general_pct: tasaProtegida(desCiudad, matCiudad),
+      desertores: proteger(desCiudad),
+      matricula: matCiudad,
+      territorio_mayor_tasa: mayor && {
+        comuna_cod: mayor.comuna_cod,
+        comuna_nombre: mayor.comuna_nombre,
+        tasa_desercion_pct: mayor.tasa_desercion_pct,
+        muestra_pequena: mayor.muestra_pequena,
+      },
+    },
+    seleccionado,
+    territorios,
+    sin_resultados: candidatos.length === 0,
+  };
 }
 
 // ------------------------------------------------------------------ hallazgos
